@@ -5,7 +5,6 @@ import {
   LogIn,
   LogOut,
   Sparkles,
-  Download,
   Sun,
   Moon,
   Palette,
@@ -15,9 +14,11 @@ import {
   User,
   LayoutGrid,
   Layers,
+  Download,
 } from 'lucide-react';
 import { Student, Teacher, AuthUser } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { usePlatformInfo } from '../hooks/usePWAInstall';
 
 export type TopMenuTab = 'profil' | 'asosiy' | 'sahifalar';
 
@@ -40,6 +41,7 @@ interface HeaderProps {
   onOpenBackgroundModal?: () => void;
   activeTopTab?: TopMenuTab;
   onSelectTopTab?: (tab: TopMenuTab) => void;
+  onOpenDownloadApp?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -57,8 +59,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenBackgroundModal,
   activeTopTab = 'asosiy',
   onSelectTopTab,
+  onOpenDownloadApp,
 }) => {
   const { theme, toggleTheme } = useTheme();
+  const platform = usePlatformInfo();
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -125,11 +129,11 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </button>
 
-            {/* 3 MAIN TOP MENU BUTTONS: PROFIL | ASOSIY | SAHIFALAR (Windows 10 Settings Style Launcher) */}
+            {/* 3 MAIN TOP MENU BUTTONS: PROFIL | ASOSIY | SAHIFALAR (Desktop & Tablet; Phones use fixed bottom bar) */}
             {currentUser && (currentUser.role === 'student' || selectedStudent?.isGhostAdminStudent) && (
               <nav
                 aria-label="Asosiy Menyu"
-                className="flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl aurora-surface-2 border border-white/10 shadow-inner"
+                className="hidden sm:flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl aurora-surface-2 border border-white/10 shadow-inner"
               >
                 <button
                   type="button"
@@ -243,15 +247,19 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               )}
 
-              {currentUser?.role === 'owner' && (
-                <a
-                  href="/devmaster-project.zip"
-                  download="devmaster-project.zip"
-                  className="hidden lg:flex duo-btn duo-btn-mint !py-1.5 !px-3 text-xs"
+              {/* OS-Aware Offline App Download / Install Button */}
+              {onOpenDownloadApp && !platform.isOfflinePackage && (
+                <button
+                  type="button"
+                  onClick={onOpenDownloadApp}
+                  className="duo-btn duo-btn-mint !px-2.5 sm:!px-3 !py-1.5 text-xs"
+                  title={`${platform.osLabel} uchun oflayn ilovani o'rnatish / yuklab olish`}
                 >
-                  <Download className="w-4 h-4" />
-                  <span>ZIP</span>
-                </a>
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span className="hidden md:inline">
+                    {platform.os === 'unknown' ? 'Ilova' : `${platform.osShort} Ilova`}
+                  </span>
+                </button>
               )}
 
               {/* Light / Dark Mode Switch */}
@@ -333,6 +341,67 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Mobile Native-Style Bottom Navigation Bar (< 640px) */}
+      {currentUser && (currentUser.role === 'student' || selectedStudent?.isGhostAdminStudent) && (
+        <nav
+          aria-label="Mobil Asosiy Menyu"
+          className="sm:hidden fixed bottom-0 left-0 right-0 z-50 aurora-glass border-t border-[#ff6b86]/25 px-2 pt-1.5 safe-pb shadow-[0_-8px_30px_rgba(0,0,0,0.45)]"
+        >
+          <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+            <button
+              type="button"
+              onClick={() => handleTopNavClick('profil')}
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-display font-bold transition-all cursor-pointer ${
+                !showLandingPage && activeTopTab === 'profil'
+                  ? 'bg-gradient-to-r from-[#ff6b86] to-[#ff8a3d] text-[#0a0912] shadow-md'
+                  : 'opacity-80 hover:opacity-100'
+              }`}
+            >
+              <User className="w-4 h-4" />
+              <span>Profil</span>
+              {selectedStudent?.adminMessages?.some((m) => !m.read) && (
+                <span className="absolute top-1 right-3 w-2 h-2 rounded-full bg-[#ffd23f]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTopNavClick('asosiy')}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-display font-bold transition-all cursor-pointer ${
+                !showLandingPage && activeTopTab === 'asosiy'
+                  ? 'bg-gradient-to-r from-[#3ee6c4] to-[#b6f03c] text-[#0a0912] shadow-md'
+                  : 'opacity-80 hover:opacity-100'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              <span>Asosiy</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTopNavClick('sahifalar')}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-display font-bold transition-all cursor-pointer ${
+                showLandingPage || activeTopTab === 'sahifalar'
+                  ? 'bg-gradient-to-r from-[#ffd23f] to-[#ff8a3d] text-[#0a0912] shadow-md'
+                  : 'opacity-80 hover:opacity-100'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>Sahifalar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenDownloadApp?.()}
+              className="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-display font-bold opacity-85 hover:opacity-100 text-[#3ee6c4] cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>Ilova</span>
+            </button>
+          </div>
+        </nav>
+      )}
     </>
   );
 };

@@ -18,6 +18,7 @@ import {
 import { CmdBekMascot, CmdBekMood } from './CmdBekMascot';
 import { getCurrentAuthUser } from '../services/storage';
 import { speakUzbekBoyVoice, stopAllBoySpeech } from '../services/ttsService';
+import { getApiUrl } from '../utils/platformDetect';
 
 interface ChatMessage {
   id: string;
@@ -188,7 +189,10 @@ export function AiMentorModal({
     abortControllerRef.current = controller;
 
     try {
-      const res = await fetch('/api/ai-chat', {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('OFFLINE_MODE');
+      }
+      const res = await fetch(getApiUrl('/api/ai-chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
@@ -227,19 +231,24 @@ export function AiMentorModal({
         // Foydalanuvchi "To'xtatish" tugmasini bosdi — xato xabari chiqarmasdan to'xtatamiz
         return;
       }
+      const isOfflineErr =
+        err?.message === 'OFFLINE_MODE' ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false);
       const fallbackId = 'ai_' + Date.now();
-      const fallbackText = `Savolingiz («${promptToSend.trim()}») bo'yicha javob tayyorlanmoqda. Yana bir bor yuborib ko'ring!`;
+      const fallbackText = isOfflineErr
+        ? `📡 Hozir oflayn rejimdasiz! CMDbek AI va serverga saqlash faqat internet ulanganda ishlaydi.\n\nDarslar, kod yozish muhiti (IDE), testlar va o'yinlarni bemalol oflayn davom ettirishingiz mumkin!`
+        : `Savolingiz («${promptToSend.trim()}») bo'yicha javob tayyorlanmoqda. Yana bir bor yuborib ko'ring!`;
       const fallbackMsg: ChatMessage = {
         id: fallbackId,
         sender: 'ai',
         text: fallbackText,
-        provider: 'Google Gemini + CMDbek',
+        provider: isOfflineErr ? 'Oflayn rejim (AI faqat onlayn)' : 'Google Gemini + CMDbek',
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         mood: 'oops',
       };
       setActiveMood('oops');
       setMessages((prev) => [...prev, fallbackMsg]);
-      if (autoSpeak) {
+      if (autoSpeak && !isOfflineErr) {
         speakText(fallbackText, fallbackId);
       }
     } finally {

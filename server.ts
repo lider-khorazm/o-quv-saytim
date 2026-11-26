@@ -9,6 +9,7 @@ import { staffMembers, staffMessages, claimedGifts } from './src/db/schema.ts';
 import { desc, eq } from 'drizzle-orm';
 import { store, initStore, SHARED_KEYS } from './serverStore.ts';
 import { synthesizeEdgeNeuralSpeech } from './edgeNeuralTts.ts';
+import { buildOfflineAppPackage, type DownloadPlatform } from './appPackager.ts';
 
 dotenv.config();
 
@@ -22,6 +23,60 @@ if (portArgIndex !== -1 && args[portArgIndex + 1]) {
 }
 
 app.use(express.json({ limit: '10mb' }));
+
+// CORS ruxsati: yuklab olingan oflayn ilovalar (127.0.0.1 / localhost / capacitor) onlayn server va AI ga ulanishi uchun
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-secret');
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  next();
+});
+
+// Operatsion tizimga mos oflayn ilova paketini yuklab olish (Windows, macOS, Universal Linux, Android)
+app.get('/api/download-app/:platform', async (req, res) => {
+  const raw = String(req.params.platform || '').toLowerCase();
+  const validPlatforms: DownloadPlatform[] = ['windows', 'macos', 'linux', 'android'];
+  if (!validPlatforms.includes(raw as DownloadPlatform)) {
+    return res.status(400).json({ error: "Noto'g'ri platforma. Ruxsat etilgan: windows, macos, linux, android" });
+  }
+
+  try {
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const proto = forwardedProto || req.protocol || 'https';
+    const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${port}`;
+    const serverOrigin = `${proto}://${host}`;
+
+    const pkg = await buildOfflineAppPackage(raw as DownloadPlatform, serverOrigin);
+    res.setHeader('Content-Type', pkg.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${pkg.fileName}"`);
+    res.setHeader('Cache-Control', 'no-store');
+
+    const stream = fs.createReadStream(pkg.filePath);
+    stream.on('close', () => pkg.cleanup());
+    stream.on('error', (err) => {
+      console.error('Download stream error:', err);
+      pkg.cleanup();
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Faylni uzatishda xato yuz berdi' });
+      }
+    });
+    return stream.pipe(res);
+  } catch (err: any) {
+    console.error('Offline app package error:', err);
+    return res.status(500).json({
+      error: err?.message || "Ilova paketini tayyorlashda xato yuz berdi",
+    });
+  }
+});
 
 // Initialize Gemini client on server side
 const apiKey = process.env.GEMINI_API_KEY || '';
@@ -113,7 +168,6 @@ async function generateAiResponse(params: {
   history?: { sender?: string; role?: string; text?: string; content?: string }[];
   userName?: string;
   isAdminMode?: boolean;
-  groqApiKey?: string;
   model?: string;
   useGoogleSearch?: boolean;
   context?: string;
@@ -234,7 +288,7 @@ async function generateAiResponse(params: {
 // Primary AI Chat Endpoint
 app.post('/api/ai-chat', async (req, res) => {
   try {
-    const { message, history, userName, studentName, isAdminMode, groqApiKey, model, useGoogleSearch, context } =
+    const { message, history, userName, studentName, isAdminMode, model, useGoogleSearch, context } =
       req.body || {};
     if (!message || !String(message).trim()) {
       return res.status(400).json({ error: 'Xabar kiritilmadi' });
@@ -244,7 +298,6 @@ app.post('/api/ai-chat', async (req, res) => {
       history,
       userName: userName || studentName,
       isAdminMode,
-      groqApiKey,
       model,
       useGoogleSearch,
       context,
@@ -965,28 +1018,6 @@ app.get('/api/db/health', async (req, res) => {
   }
 });
 
-// 9. Download Complete Project ZIP Endpoint
-app.get(['/api/download-zip', '/download/project.zip', '/project.zip'], (req, res) => {
-  try {
-    const candidates = [
-      path.resolve(process.cwd(), 'dist/devmaster-project.zip'),
-      path.resolve(process.cwd(), 'public/devmaster-project.zip'),
-      path.resolve(process.cwd(), 'devmaster-project.zip'),
-    ];
-    let foundPath = candidates.find((p) => fs.existsSync(p));
-
-    if (foundPath) {
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', 'attachment; filename="devmaster-project.zip"');
-      return res.sendFile(foundPath);
-    }
-    return res.status(404).json({ error: 'ZIP fayl topilmadi' });
-  } catch (err: any) {
-    console.error('Error sending zip:', err);
-    res.status(500).json({ error: 'Faylni yuklab olishda xatolik' });
-  }
-});
-
 const JOKES_POOL = [
   `Dasturchi do'kondan chiqayotganda xotini qo'ng'iroq qilibdi:\n— "Azizim, 1 ta non oling, agar tuxum bo'lsa 10 ta oling!"\nDasturchi uyga **10 ta non** ko'tarib kelibdi:\n— "Nega 10 ta non oldingiz?!"\n— "Chunki do'konda tuxum bor ekan!" (\`if (tuxumBor) { non = 10; }\`) 😂`,
   `Ikki dasturchi suhbatlashyapti:\n— "Bilasanmi, kecha tushimda cheksiz sikl (infinite loop) ichiga tushib qolibman!"\n— "Xo'sh, qanday chiqding?"\n— "Budilnik \`break;\` qilib uyg'otib yubordi!" 🤣`,
@@ -1113,7 +1144,7 @@ async function startServer() {
     const distPath = path.resolve(process.cwd(), 'dist');
     const hasDist = fs.existsSync(distPath);
 
-    if (hasDist && (isProduction || !process.env.VITE_DEV)) {
+    if (hasDist && isProduction) {
       console.log('Production rejimi: dist/ papkasi xizmat ko\'rsatmoqda');
       app.use(express.static(distPath));
       app.get('*', (req, res, next) => {

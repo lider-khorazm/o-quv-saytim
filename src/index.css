@@ -46,14 +46,27 @@
     --card-shadow: 0 12px 30px -10px rgba(255, 107, 134, 0.14);
   }
 
+  html {
+    max-width: 100%;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body,
   .aurora-body {
     background-color: var(--bg-primary);
     color: var(--text-primary);
     min-height: 100vh;
+    min-height: 100dvh;
     font-family: 'Manrope', system-ui, -apple-system, sans-serif;
     transition: background-color 0.25s ease, color 0.25s ease;
     overflow-x: hidden;
+    max-width: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button, a {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -291,4 +304,20 @@ html.theme-fade-transition *::after {
   transition: background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
               border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1),
               color 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* ==================== MOBILE & PWA SAFE AREAS ==================== */
+.safe-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.safe-pt {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (max-width: 480px) {
+  .duo-btn {
+    padding: 0.55rem 0.95rem;
+    min-height: 40px;
+  }
 }

@@ -17,6 +17,7 @@ import { GroupChatModal } from './components/GroupChatModal';
 import { MessageModal } from './components/MessageModal';
 import { ExpelModal } from './components/ExpelModal';
 import { CmdBekAssistant } from './components/CmdBekAssistant';
+import { AppDownloadModal } from './components/AppDownloadModal';
 import {
   Student,
   Teacher,
@@ -74,6 +75,7 @@ export default function App() {
   const [showGroupChatModal, setShowGroupChatModal] = useState(false);
   const [activeGroupChatTeacherId, setActiveGroupChatTeacherId] = useState<string>('t-1');
   const [showGroqConfigModal, setShowGroqConfigModal] = useState(false);
+  const [showAppDownloadModal, setShowAppDownloadModal] = useState(false);
 
   // Teacher action modals
   const [testCreationTarget, setTestCreationTarget] = useState<{
@@ -344,6 +346,7 @@ export default function App() {
           setShowPortfolioPage(false);
           setActiveTopTab(tab);
         }}
+        onOpenDownloadApp={() => setShowAppDownloadModal(true)}
       />
 
       {/* Main Container */}
@@ -369,6 +372,7 @@ export default function App() {
               onOpenLogin={handleOpenLogin}
               onOpenRegister={handleOpenRegister}
               onOpenTestIdModal={() => handleOpenTestIdModal()}
+              onOpenDownloadApp={() => setShowAppDownloadModal(true)}
               students={students}
               teachers={teachers}
             />
@@ -614,6 +618,11 @@ export default function App() {
           onClose={() => setShowGroqConfigModal(false)}
         />
       )}
+
+      <AppDownloadModal
+        isOpen={showAppDownloadModal}
+        onClose={() => setShowAppDownloadModal(false)}
+      />
 
       <CmdBekAssistant />
     </div>

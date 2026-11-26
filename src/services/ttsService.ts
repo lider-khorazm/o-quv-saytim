@@ -1,5 +1,6 @@
 // Markaziy Ovoz Boshqaruvi: Haqiqiy O'zbek Neyron Ovozlari (uz-UZ-SardorNeural, uz-UZ-MadinaNeural va 30+ Studiya Ovozlar)
 import { getShared, setShared, hasShared } from './remoteStore';
+import { getApiUrl } from '../utils/platformDetect';
 
 export const VOICE = "uz-UZ-SardorNeural";
 export const USE_CYRILLIC = true;
@@ -898,7 +899,10 @@ export async function previewVoiceConfig(
   activeTtsAbortController = controller;
 
   try {
-    const res = await fetch('/api/ai-tts', {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Offline TTS fallback');
+    }
+    const res = await fetch(getApiUrl('/api/ai-tts'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,

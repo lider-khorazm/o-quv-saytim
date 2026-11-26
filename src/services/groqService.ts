@@ -1,11 +1,19 @@
 import { GroqChatMessage, AiAdminReport, AiFriendPersona } from '../types';
+import { getApiUrl } from '../utils/platformDetect';
 
-// Universal AI & Groq API chaqiruvi (Serverdagi /api/ai-chat bilan bog'langan)
+// Universal AI & Groq API chaqiruvi (Serverdagi /api/ai-chat bilan bog'langan — faqat onlayn)
 export async function sendGroqChat(
   messages: GroqChatMessage[],
   model: string = 'openai/gpt-oss-120b',
   temperature: number = 0.5
 ): Promise<{ text: string; isRealApi: boolean }> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      text: "📡 Siz hozir **oflayn rejimdasiz**. AI yordamchi va serverga saqlash faqat internet ulanganda ishlaydi.\n\nDarslar, kod muhiti (IDE), testlar va o'yinlardan oflayn foydalanishda davom etishingiz mumkin — internet ulangach barcha natijalaringiz avtomatik serverga saqlanadi!",
+      isRealApi: false,
+    };
+  }
+
   // Serverdagi /api/ai-chat orqali haqiqiy AI javobini olish
   try {
     const lastUser = messages.filter((m) => m.role === 'user').pop()?.content || '';
@@ -18,7 +26,7 @@ export async function sendGroqChat(
         text: m.content,
       }));
 
-    const serverRes = await fetch('/api/ai-chat', {
+    const serverRes = await fetch(getApiUrl('/api/ai-chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

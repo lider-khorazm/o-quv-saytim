@@ -3,12 +3,10 @@ import {
   Coffee,
   Code2,
   Tv,
-  Sparkles,
   ShieldCheck,
   Terminal,
   LogIn,
   UserPlus,
-  Download,
   Mail,
   Send,
 } from 'lucide-react';
@@ -20,7 +18,6 @@ interface OwnerBioBannerProps {
   currentUser: AuthUser | null;
   onOpenLogin: () => void;
   onOpenRegister: () => void;
-  onDownloadZip?: () => void;
 }
 
 export const OwnerBioBanner: React.FC<OwnerBioBannerProps> = ({
@@ -131,15 +128,6 @@ export const OwnerBioBanner: React.FC<OwnerBioBannerProps> = ({
               </button>
             </div>
           )}
-
-          <a
-            href="/devmaster-project.zip"
-            download="devmaster-project.zip"
-            className="duo-btn duo-btn-mint text-xs !py-2 !px-4"
-          >
-            <Download className="w-4 h-4" />
-            <span>Loyihani Yuklab Olish (ZIP)</span>
-          </a>
         </div>
       </div>
     </div>

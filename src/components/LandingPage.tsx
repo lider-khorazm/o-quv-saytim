@@ -29,17 +29,22 @@ import {
   Image as ImageIcon,
   Video,
   X,
+  Download,
+  Smartphone,
+  Monitor,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { OWNER_PROFILE, INITIAL_TEACHERS } from '../data/mockData';
 import { Student, Teacher } from '../types';
 import { MALE_PROGRAMMER_AVATAR, addFeedbackReport } from '../services/storage';
 import { AuroraMascot } from './AuroraMascot';
+import { usePlatformInfo } from '../hooks/usePWAInstall';
 
 interface LandingPageProps {
   onOpenLogin: () => void;
   onOpenRegister: () => void;
   onOpenTestIdModal: () => void;
+  onOpenDownloadApp?: () => void;
   onOpen3DGame?: () => void;
   onOpenGeminiStudio?: () => void;
   students?: Student[];
@@ -50,11 +55,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenLogin,
   onOpenRegister,
   onOpenTestIdModal,
+  onOpenDownloadApp,
   onOpen3DGame,
   onOpenGeminiStudio,
   students = [],
   teachers = INITIAL_TEACHERS,
 }) => {
+  const platform = usePlatformInfo();
   const [userCode, setUserCode] = useState('<button class="duo-btn">Salom, Dunyo!</button>');
   const [challengeSolved, setChallengeSolved] = useState(false);
   const [challengeError, setChallengeError] = useState(false);
@@ -224,6 +231,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <KeyRound className="w-4 h-4" />
                 <span>Test ID Topshirish</span>
               </button>
+
+              {onOpenDownloadApp && !platform.isOfflinePackage && (
+                <button
+                  type="button"
+                  onClick={onOpenDownloadApp}
+                  className="duo-btn duo-btn-mint text-xs sm:text-sm !px-4 !py-3"
+                >
+                  {platform.deviceType === 'mobile' ? (
+                    <Smartphone className="w-4 h-4" />
+                  ) : (
+                    <Monitor className="w-4 h-4" />
+                  )}
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {platform.os === 'unknown'
+                      ? 'Oflayn Ilovani Yuklash'
+                      : `${platform.osShort} uchun Yuklab Olish (Oflayn)`}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Extra Feature Launchers */}
